@@ -1,0 +1,4 @@
+# Nenhum artefato gerado neste repo (SQL + manifestos versionados).
+# Segredos reais (.env, dumps) nunca entram — ver README.
+*.local
+*.dump
