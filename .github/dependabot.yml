@@ -1,0 +1,15 @@
+version: 2
+# Observação: as imagens dos manifestos em k8s/ (ex.: mariadb:11) NÃO são
+# cobertas pelo Dependabot (ecossistema docker lê Dockerfile/compose) —
+# atualizações dessas imagens continuam manuais e intencionais.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
