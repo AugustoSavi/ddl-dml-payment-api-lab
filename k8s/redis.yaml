@@ -1,4 +1,7 @@
-# Redis: balance cache only (no persistence — rebuilds from Postgres).
+# Redis: balance cache only (no persistence — rebuilds from MariaDB).
+# AUTH is required (--requirepass from Secret redis-auth, synced by ESO
+# from Vault KV — see home-server/vault/). The Secret must exist before
+# this Deployment starts.
 apiVersion: v1
 kind: Service
 metadata:
@@ -21,6 +24,9 @@ metadata:
   namespace: apps
   labels:
     app.kubernetes.io/name: redis
+  annotations:
+    # Restart when the redis-auth Secret rotates (Vault -> ESO -> Secret).
+    reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   selector:
@@ -35,7 +41,12 @@ spec:
         - name: redis
           image: docker.io/library/redis:7-alpine
           imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: redis-auth
           args:
+            - --requirepass
+            - "$(REDIS_PASSWORD)"
             - --save
             - ""
             - --appendonly

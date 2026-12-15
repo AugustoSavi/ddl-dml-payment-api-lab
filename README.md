@@ -16,6 +16,7 @@ runtime. O MariaDB/InnoDB usa mmap anônimo e funciona no aparelho.
 | caminho                          | o que é                                             |
 | -------------------------------- | --------------------------------------------------- |
 | `db/migration/V1__ledger_entries.sql` | DDL da tabela `ledger_entries` (única do domínio) |
+| `db/migration/V2__app_least_privilege.sql` | Revoga `ALL` do usuário da app; deixa só `SELECT, INSERT` em `payment.*` (rodar como root) |
 | `db/examples/sample-entries.sql` | DML de exemplo (lançamentos + saldo de conferência) |
 | `k8s/mariadb.yaml`               | StatefulSet MariaDB 11 (PVC local-path 512Mi) + Service ClusterIP |
 | `k8s/redis.yaml`                 | Deployment Redis 7 (cache de saldo, sem persistência) |
@@ -41,7 +42,14 @@ DB_PASSWORD=$(kubectl -n apps get secret payment-db \
 kubectl -n apps exec -i mariadb-0 -- mariadb -u payment -p"$DB_PASSWORD" payment \
   < db/migration/V1__ledger_entries.sql
 
-# 4. (opcional, dev) dados de exemplo
+# 4. Least-privilege do usuário da aplicação (como root; idempotente):
+#    a app só precisa de SELECT/INSERT no ledger append-only.
+ROOT_PASSWORD=$(kubectl -n apps get secret payment-db-root \
+  -o jsonpath='{.data.MARIADB_ROOT_PASSWORD}' | base64 -d)
+kubectl -n apps exec -i mariadb-0 -- mariadb -uroot -p"$ROOT_PASSWORD" \
+  < db/migration/V2__app_least_privilege.sql
+
+# 5. (opcional, dev) dados de exemplo
 kubectl -n apps exec -i mariadb-0 -- mariadb -u payment -p"$DB_PASSWORD" payment \
   < db/examples/sample-entries.sql
 ```
@@ -52,4 +60,6 @@ Notas de operação no A50 (já refletidas nos manifestos):
   do probe matava o container no meio do init.
 - `--performance-schema=OFF` e buffer pool 64M: footprint pequena.
 - Redis sem persistência (`--save "" --appendonly no`): é só cache de saldo;
-  se cair, reconstrói do MariaDB.
+  se cair, reconstrói do MariaDB. AUTH obrigatório via Secret `redis-auth`
+  (chave `REDIS_PASSWORD`, sincronizado do Vault KV pelo ESO — ver
+  `home-server/vault/README.md`); a aplicação lê a mesma chave via envFrom.
