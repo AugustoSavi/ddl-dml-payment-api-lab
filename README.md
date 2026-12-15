@@ -23,16 +23,21 @@ runtime. O MariaDB/InnoDB usa mmap anônimo e funciona no aparelho.
 ## Aplicar (ordem)
 
 ```sh
-# 1. Secret do banco (namespace apps; nunca versionar a senha)
-kubectl -n apps create secret generic payment-db \
-  --from-literal=DB_USER=payment \
-  --from-literal=DB_NAME=payment \
-  --from-literal=DB_PASSWORD=<senha>
+# 1. Secrets do banco (namespace apps; nunca versionar senhas)
+#    - payment-db-root: senha do root, separada da senha da aplicação.
+#    - payment-db (DB_USER/DB_NAME/DB_PASSWORD da app) é criado e rotacionado
+#      automaticamente pelo External Secrets Operator a partir do Vault —
+#      NÃO criar à mão. Ver home-server/vault/README.md.
+kubectl -n apps create secret generic payment-db-root \
+  --from-literal=MARIADB_ROOT_PASSWORD=<senha-root>
 
-# 2. Infra
+# 2. Infra (o Secret payment-db precisa existir antes do 1º boot do MariaDB:
+#    em instalação nova ele vem do passo Vault/ESO do home-server)
 kubectl apply -f k8s/
 
-# 3. Schema (DDL) — via cliente temporário ou exec no pod
+# 3. Schema (DDL) — senha lida do Secret pelo nome, nunca digitada em log
+DB_PASSWORD=$(kubectl -n apps get secret payment-db \
+  -o jsonpath='{.data.DB_PASSWORD}' | base64 -d)
 kubectl -n apps exec -i mariadb-0 -- mariadb -u payment -p"$DB_PASSWORD" payment \
   < db/migration/V1__ledger_entries.sql
 

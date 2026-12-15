@@ -1,7 +1,14 @@
 # MariaDB for the payment ledger (single instance on the Galaxy A50).
 # Postgres cannot run on this kernel (CONFIG_SYSVIPC=n — see pom.xml).
-# Credentials come from Secret payment-db keys DB_USER, DB_NAME, DB_PASSWORD
-# (created out-of-band, never committed). ClusterIP only.
+# Credentials (created out-of-band, never committed):
+# - MARIADB_USER/PASSWORD/DB from Secret payment-db (keys DB_USER, DB_NAME,
+#   DB_PASSWORD). payment-db is owned by the External Secrets Operator and
+#   synced from HashiCorp Vault (automatic rotation of the app password —
+#   see home-server/vault/README.md). The MariaDB image only reads these
+#   on first init (empty PVC); afterwards they are bootstrap records.
+# - MARIADB_ROOT_PASSWORD from Secret payment-db-root (key
+#   MARIADB_ROOT_PASSWORD), kept separate from the app password.
+# ClusterIP only.
 apiVersion: v1
 kind: Service
 metadata:
@@ -61,8 +68,8 @@ spec:
             - name: MARIADB_ROOT_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: payment-db
-                  key: DB_PASSWORD
+                  name: payment-db-root
+                  key: MARIADB_ROOT_PASSWORD
           ports:
             - name: mariadb
               containerPort: 3306
